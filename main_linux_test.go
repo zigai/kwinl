@@ -2,7 +2,9 @@ package main
 
 import (
 	"bufio"
+	"context"
 	"errors"
+	"net"
 	"os"
 	"os/exec"
 	"os/signal"
@@ -16,6 +18,56 @@ import (
 
 	"github.com/godbus/dbus/v5"
 )
+
+func TestResolveMouseClickBackendRequiresHealthyYdotoolDaemon(t *testing.T) {
+	t.Setenv("WAYLAND_DISPLAY", "wayland-0")
+	t.Setenv("DISPLAY", ":0")
+
+	socketPath := filepath.Join(t.TempDir(), "ydotool.sock")
+	t.Setenv("YDOTOOL_SOCKET", socketPath)
+
+	listenConfig := &net.ListenConfig{}
+
+	listener, err := listenConfig.ListenPacket(context.Background(), "unixgram", socketPath)
+	if err != nil {
+		t.Fatalf("listen on test ydotool socket: %v", err)
+	}
+	defer listener.Close()
+
+	backend, err := resolveMouseClickBackend(mouseBackendAuto, installedMouseToolPath)
+	if err != nil {
+		t.Fatalf("resolve backend: %v", err)
+	}
+
+	if backend != mouseBackendYdotool {
+		t.Fatalf("unexpected backend: got %q want %q", backend, mouseBackendYdotool)
+	}
+}
+
+func TestResolveMouseScrollBackendUsesHealthyYdotoolOnWayland(t *testing.T) {
+	t.Setenv("WAYLAND_DISPLAY", "wayland-0")
+	t.Setenv("DISPLAY", ":0")
+
+	socketPath := filepath.Join(t.TempDir(), "ydotool.sock")
+	t.Setenv("YDOTOOL_SOCKET", socketPath)
+
+	listenConfig := &net.ListenConfig{}
+
+	listener, err := listenConfig.ListenPacket(context.Background(), "unixgram", socketPath)
+	if err != nil {
+		t.Fatalf("listen on test ydotool socket: %v", err)
+	}
+	defer listener.Close()
+
+	backend, err := resolveMouseScrollBackend(mouseBackendAuto, installedMouseToolPath)
+	if err != nil {
+		t.Fatalf("resolve backend: %v", err)
+	}
+
+	if backend != mouseBackendYdotool {
+		t.Fatalf("unexpected backend: got %q want %q", backend, mouseBackendYdotool)
+	}
+}
 
 func TestLaunchCommandReapsFastExitingChild(t *testing.T) {
 	cmd, err := launchCommand([]string{"sh", "-c", "exit 0"})

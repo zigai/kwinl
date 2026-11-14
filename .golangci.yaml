@@ -19,7 +19,7 @@ formatters:
       local-prefixes:
         - github.com/zigai/kwinl
   exclusions:
-    paths:
+    paths: []
 
 linters:
   enable:
