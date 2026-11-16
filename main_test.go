@@ -1726,8 +1726,9 @@ func TestWindowActionValidatesUnicodeRegexEscapes(t *testing.T) {
 	windowTimeoutFlag = "1s"
 
 	tests := []struct {
-		name, pattern string
-		invalid       bool
+		name    string
+		pattern string
+		invalid bool
 	}{
 		{"go_only_anchors", `\Aa\z`, true},
 		{"hyphen_outside_class", `\-`, true},
