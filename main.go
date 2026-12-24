@@ -31,6 +31,7 @@ import (
 	prettytable "github.com/jedib0t/go-pretty/v6/table"
 	"github.com/jedib0t/go-pretty/v6/text"
 	"github.com/spf13/cobra"
+	"github.com/zigai/naja"
 	"golang.org/x/term"
 	"gopkg.in/yaml.v3"
 )
@@ -1340,6 +1341,8 @@ func init() {
 	rootCmd.AddCommand(cleanupCmd)
 	rootCmd.InitDefaultCompletionCmd()
 	configureCompletionCommand(rootCmd)
+	naja.OrderBuiltins(rootCmd, nil)
+	naja.Apply(rootCmd)
 }
 
 func configureCompletionCommand(root *cobra.Command) {
@@ -1393,7 +1396,9 @@ func exitCodeFor(err error) int {
 		return ee.Code
 	}
 
-	if isUsageError(err) || isCobraUsageError(err) {
+	if _, isNajaUsage := errors.AsType[*naja.UsageError](err); isNajaUsage ||
+		errors.Is(err, naja.ErrSubcommandRequired) ||
+		isUsageError(err) || isCobraUsageError(err) {
 		return exitCodeUsage
 	}
 
