@@ -24,6 +24,7 @@ import (
 	"strings"
 	"syscall"
 	"time"
+	"unicode"
 	"unicode/utf8"
 
 	"github.com/dop251/goja"
@@ -31,6 +32,7 @@ import (
 	prettytable "github.com/jedib0t/go-pretty/v6/table"
 	"github.com/jedib0t/go-pretty/v6/text"
 	"github.com/spf13/cobra"
+	"github.com/spf13/pflag"
 	"github.com/zigai/naja"
 	"golang.org/x/term"
 	"gopkg.in/yaml.v3"
@@ -272,7 +274,7 @@ var windowsSearchCmd = &cobra.Command{
 With no selectors, all manageable windows are listed.`,
 	Example: `  kwinl windows list
   kwinl windows list --app code
-  kwinl windows list --app code --match "^/home/me/project - Visual Studio Code$"
+  kwinl windows list --app code --match "^/work/project - Visual Studio Code$"
   kwinl windows list --json --match "Firefox"`,
 	Args:          cobra.NoArgs,
 	SilenceUsage:  true,
@@ -1050,7 +1052,7 @@ func newWindowsActionCmd(action string, short string) *cobra.Command {
 then apply this action to the topmost match. Use --all to apply the action to
 all matching windows.`,
 		Example: fmt.Sprintf(`  kwinl windows %[1]s --id 123
-  kwinl windows %[1]s --app code --match "^/home/me/project - Visual Studio Code$"
+  kwinl windows %[1]s --app code --match "^/work/project - Visual Studio Code$"
   kwinl windows %[1]s --match "Firefox" --all`, action),
 		Args:          cobra.NoArgs,
 		SilenceUsage:  true,
@@ -1342,7 +1344,27 @@ func init() {
 	rootCmd.InitDefaultCompletionCmd()
 	configureCompletionCommand(rootCmd)
 	naja.OrderBuiltins(rootCmd, nil)
+	capitalizeFlagDescriptions(rootCmd)
 	naja.Apply(rootCmd)
+}
+
+func capitalizeFlagDescriptions(cmd *cobra.Command) {
+	visit := func(f *pflag.Flag) {
+		if f.Usage == "" || strings.HasPrefix(f.Usage, "-") || strings.HasPrefix(f.Usage, "kwinl") {
+			return
+		}
+
+		r, size := utf8.DecodeRuneInString(f.Usage)
+		if unicode.IsLower(r) {
+			f.Usage = string(unicode.ToUpper(r)) + f.Usage[size:]
+		}
+	}
+	cmd.Flags().VisitAll(visit)
+	cmd.PersistentFlags().VisitAll(visit)
+
+	for _, child := range cmd.Commands() {
+		capitalizeFlagDescriptions(child)
+	}
 }
 
 func configureCompletionCommand(root *cobra.Command) {
