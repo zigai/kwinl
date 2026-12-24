@@ -24,7 +24,6 @@ import (
 	"strings"
 	"syscall"
 	"time"
-	"unicode"
 	"unicode/utf8"
 
 	"github.com/dop251/goja"
@@ -32,7 +31,6 @@ import (
 	prettytable "github.com/jedib0t/go-pretty/v6/table"
 	"github.com/jedib0t/go-pretty/v6/text"
 	"github.com/spf13/cobra"
-	"github.com/spf13/pflag"
 	"github.com/zigai/naja"
 	"golang.org/x/term"
 	"gopkg.in/yaml.v3"
@@ -1196,6 +1194,7 @@ func addMouseClickFlags(cmd *cobra.Command, includeButton bool) {
 //nolint:gochecknoinits // cobra setup uses init for flag wiring.
 func init() {
 	rootCmd.SetVersionTemplate("{{.Version}}\n")
+	rootCmd.Flags().BoolP("version", "V", false, "Print version")
 	rootCmd.PersistentFlags().BoolVarP(&verboseFlag, "verbose", "v", false, "verbose output")
 
 	placeCmd.Flags().StringVarP(&placeAppFlag, "app", "a", "", "application ID to match")
@@ -1344,27 +1343,7 @@ func init() {
 	rootCmd.InitDefaultCompletionCmd()
 	configureCompletionCommand(rootCmd)
 	naja.OrderBuiltins(rootCmd, nil)
-	capitalizeFlagDescriptions(rootCmd)
 	naja.Apply(rootCmd)
-}
-
-func capitalizeFlagDescriptions(cmd *cobra.Command) {
-	visit := func(f *pflag.Flag) {
-		if f.Usage == "" || strings.HasPrefix(f.Usage, "-") || strings.HasPrefix(f.Usage, "kwinl") {
-			return
-		}
-
-		r, size := utf8.DecodeRuneInString(f.Usage)
-		if unicode.IsLower(r) {
-			f.Usage = string(unicode.ToUpper(r)) + f.Usage[size:]
-		}
-	}
-	cmd.Flags().VisitAll(visit)
-	cmd.PersistentFlags().VisitAll(visit)
-
-	for _, child := range cmd.Commands() {
-		capitalizeFlagDescriptions(child)
-	}
 }
 
 func configureCompletionCommand(root *cobra.Command) {
@@ -1399,7 +1378,14 @@ func main() {
 	log.SetFlags(0)
 	log.SetPrefix("kwinl: ")
 
-	if err := rootCmd.Execute(); err != nil {
+	cmd, err := rootCmd.ExecuteC()
+	if err != nil {
+		if errors.Is(err, naja.ErrSubcommandRequired) {
+			_ = cmd.Help()
+
+			os.Exit(exitCodeUsage)
+		}
+
 		if shouldLogError(err) {
 			log.Println(err)
 		}
